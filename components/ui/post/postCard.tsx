@@ -43,7 +43,7 @@ export const PostCard: React.FC<PostProps> = ({
             <img
               src={thumbnail}
               alt={title}
-              loading="eager"
+              loading="lazy"
               className="inset-0 w-full h-full object-cover aspect-video rounded-2xl"
             />
           )}

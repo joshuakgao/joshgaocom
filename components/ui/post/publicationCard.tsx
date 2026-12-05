@@ -55,7 +55,7 @@ export const PublicationCard: React.FC<PostProps> = ({
           <img
             src={thumbnail}
             alt={title}
-            loading="eager"
+            loading="lazy"
             className="inset-0 w-full sm:max-w-64 shrink-0 object-cover aspect-video rounded-xl"
           />
         )}

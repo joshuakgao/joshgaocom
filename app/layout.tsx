@@ -2,55 +2,16 @@ import Header from "@/components/ui/header";
 import { Toaster } from "@/components/ui/sonner";
 import "katex/dist/katex.min.css";
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Google_Sans } from "next/font/google";
 
 import Head from "next/head";
 import Script from "next/script";
 import "./globals.css";
 
-const googleSans = localFont({
-  src: [
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-Regular.ttf",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-Italic.ttf",
-      weight: "400",
-      style: "italic",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-Medium.ttf",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-MediumItalic.ttf",
-      weight: "500",
-      style: "italic",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-SemiBold.ttf",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-SemiBoldItalic.ttf",
-      weight: "600",
-      style: "italic",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-Bold.ttf",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/assets/fonts/Google_Sans/static/GoogleSans-BoldItalic.ttf",
-      weight: "700",
-      style: "italic",
-    },
-  ],
+// Variable woff2 subset to Latin, self-hosted by next/font at build time
+const googleSans = Google_Sans({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
   variable: "--font-google-sans",
 });
 
