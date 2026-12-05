@@ -73,7 +73,7 @@ export default function FlappyWorldDemo({ basePath }: { basePath: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const flapRef = useRef(false); // a queued human flap, consumed next step
   const runningRef = useRef(false);
-  const assistRef = useRef(true); // mirrors `assist` so the loop reads it live
+  const assistRef = useRef(false); // mirrors `assist` so the loop reads it live
 
   const [status, setStatus] = useState<"loading" | "running" | "error">(
     "loading",
@@ -87,7 +87,7 @@ export default function FlappyWorldDemo({ basePath }: { basePath: string }) {
   const [score, setScore] = useState(0); // pipes cleared in the current dream
   const [crashed, setCrashed] = useState(false);
   const [youFlapped, setYouFlapped] = useState(false);
-  const [assist, setAssist] = useState(true);
+  const [assist, setAssist] = useState(false);
   // Bumped by the retry button; the load effect keys off it, so incrementing
   // tears the old sessions down and re-runs init from scratch.
   const [attempt, setAttempt] = useState(0);
@@ -410,9 +410,9 @@ export default function FlappyWorldDemo({ basePath }: { basePath: string }) {
         <kbd className="rounded border border-neutral-400 px-1 dark:border-neutral-600">
           Space
         </kbd>{" "}
-        to override the agent's decision. Switch off{" "}
-        <span className="font-medium">DreamerV3 Assist</span> to fly the dream
-        yourself.
+        to flap. Switch on{" "}
+        <span className="font-medium">DreamerV3 Assist</span> to let the agent
+        fly the dream.
       </Small>
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
