@@ -14,6 +14,7 @@ export let posts: PostProps[] = [
       github: "https://github.com/joshuakgao/flappy-world.git",
     },
     starred: true,
+    hasDemo: true,
   },
   {
     contentType: "Research",
@@ -110,6 +111,7 @@ export let posts: PostProps[] = [
       huggingfaceModel: "https://huggingface.co/joshuakgao/athena-chess",
     },
     starred: true,
+    hasDemo: true,
   },
   {
     contentType: "Research",

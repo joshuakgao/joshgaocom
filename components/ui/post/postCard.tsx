@@ -12,6 +12,7 @@ export const PostCard: React.FC<PostProps> = ({
   year,
   thumbnail,
   starred,
+  hasDemo,
   externalUrl,
   ...props
 }) => {
@@ -26,7 +27,18 @@ export const PostCard: React.FC<PostProps> = ({
         target={externalUrl ? "_blank" : undefined}
         rel={externalUrl ? "noopener noreferrer" : undefined}
       >
-        <Col className="overflow-hidden w-full h-full">
+        <Col className="relative overflow-hidden w-full h-full">
+          {hasDemo && (
+            // Sits in the thumbnail's top-right corner, which is also the
+            // column's, and clips to the thumbnail's rounded edge.
+            <div className="pointer-events-none absolute right-0 top-0 z-10 h-16 w-16 overflow-hidden rounded-tr-2xl">
+              <div className="absolute inset-0 bg-pop [clip-path:polygon(0_0,100%_0,100%_100%)]" />
+              {/* Centred on the triangle's centroid, (2/3, 1/3) of the box. */}
+              <span className="absolute left-[66.67%] top-[33.33%] -translate-x-1/2 -translate-y-1/2 rotate-45 whitespace-nowrap text-[13px] font-semibold leading-none text-white">
+                Try It!
+              </span>
+            </div>
+          )}
           {thumbnail.endsWith(".mov") || thumbnail.endsWith(".mp4") ? (
             <video
               src={thumbnail}
