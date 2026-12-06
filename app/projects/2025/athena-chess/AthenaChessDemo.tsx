@@ -448,20 +448,100 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
   const legal = humanToMove ? legalMovesOf(game) : [];
   const targets = selected ? legal.filter((m) => m.from === selected) : [];
 
-  const onSquare = (square: string) => {
-    if (!humanToMove || pendingPromotion) return;
-    const hit = targets.filter((m) => m.to === square);
-    if (hit.length) {
-      // A promotion shows up as four legal moves onto the same square.
-      if (hit.length > 1 || hit[0].promotion) {
-        setPendingPromotion({ from: hit[0].from, to: square });
-        return;
-      }
+  /** Play from -> to if legal; false if it is not a move. */
+  const tryMove = (from: string, to: string) => {
+    const hit = legal.filter((m) => m.from === from && m.to === to);
+    if (!hit.length) return false;
+    // A promotion shows up as four legal moves onto the same square.
+    if (hit.length > 1 || hit[0].promotion) {
+      setPendingPromotion({ from, to });
+    } else {
       applyMove(hit[0].uci);
+    }
+    return true;
+  };
+
+  const onSquare = (square: string) => {
+    // The click that trails a drag (same button under the pointer, or touch's
+    // implicit capture) has already been handled on drop.
+    if (dragEndedRef.current) {
+      dragEndedRef.current = false;
       return;
     }
+    if (!humanToMove || pendingPromotion) return;
+    if (selected && tryMove(selected, square)) return;
     const piece = game.get(square as Square);
     setSelected(piece && piece.color === playerColor ? square : null);
+  };
+
+  // Drag and drop, alongside click-to-move. Pressing on one of your pieces
+  // selects it (so its targets show while you drag); the piece only lifts off
+  // once the pointer has travelled a few pixels, so a plain click is still a
+  // click. Move/up are tracked on window rather than with pointer capture,
+  // because capture would retarget the click and break click-to-move.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{
+    from: string;
+    col: number; // pointer position in square units, fractional
+    row: number;
+    lifted: boolean;
+  } | null>(null);
+  const dragEndedRef = useRef(false);
+  // The window listeners outlive the render that attached them, so they reach
+  // the current position's move logic through this ref.
+  const dropRef = useRef<(from: string, square: string | null) => void>(
+    () => {},
+  );
+  dropRef.current = (from, square) => {
+    if (square && tryMove(from, square)) return;
+    // Dropped back on its own square: keep it selected for click-to-move.
+    if (square !== from) setSelected(null);
+  };
+
+  const onPiecePointerDown = (event: React.PointerEvent, square: string) => {
+    dragEndedRef.current = false;
+    if (!humanToMove || pendingPromotion || event.button !== 0) return;
+    const piece = game.get(square as Square);
+    if (!piece || piece.color !== playerColor) return;
+    // Capturing with a press on an enemy piece is left to the click.
+    setSelected(square);
+
+    const rect = boardRef.current!.getBoundingClientRect();
+    const toBoard = (e: PointerEvent) => ({
+      col: ((e.clientX - rect.left) / rect.width) * 8,
+      row: ((e.clientY - rect.top) / rect.height) * 8,
+    });
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let lifted = false;
+
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
+      if (!lifted && Math.hypot(e.clientX - startX, e.clientY - startY) < 4)
+        return;
+      lifted = true;
+      setDrag({ from: square, ...toBoard(e), lifted });
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      setDrag(null);
+      if (!lifted) return; // a click: onClick takes it from here
+      dragEndedRef.current = true;
+      const { col, row } = toBoard(e);
+      const onBoard = col >= 0 && col < 8 && row >= 0 && row < 8;
+      dropRef.current(
+        square,
+        e.type === "pointerup" && onBoard
+          ? `${files[Math.floor(col)]}${ranks[Math.floor(row)]}`
+          : null,
+      );
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   const reset = (color: "w" | "b" = playerColor) => {
@@ -554,6 +634,7 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
           {/* Board */}
           <div className="relative w-[min(72vw,400px)] select-none">
             <div
+              ref={boardRef}
               className="relative grid aspect-square w-full overflow-hidden rounded-md shadow-lg"
               style={{
                 // Explicit equal rows: without these the empty ranks collapse to
@@ -566,7 +647,10 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
               {ranks.map((rank, r) =>
                 files.map((file, f) => {
                   const square = `${file}${rank}`;
-                  const occupied = !!game.get(square as Square);
+                  const occupant = game.get(square as Square);
+                  const occupied = !!occupant;
+                  const draggable =
+                    humanToMove && occupant?.color === playerColor;
                   const isLight = (r + f) % 2 === 0;
                   const isTarget = targets.some((m) => m.to === square);
                   const isSelected = selected === square;
@@ -578,12 +662,22 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
                     <button
                       key={square}
                       onClick={() => onSquare(square)}
+                      onPointerDown={(e) => onPiecePointerDown(e, square)}
                       disabled={!humanToMove}
                       aria-label={square}
                       className="relative flex items-center justify-center disabled:cursor-default"
                       style={{
                         backgroundColor: isLight ? LIGHT_SQUARE : DARK_SQUARE,
-                        cursor: humanToMove ? "pointer" : "default",
+                        cursor: draggable
+                          ? drag?.lifted
+                            ? "grabbing"
+                            : "grab"
+                          : humanToMove
+                            ? "pointer"
+                            : "default",
+                        // Your own pieces claim touch drags; elsewhere a swipe
+                        // over the board still scrolls the page.
+                        touchAction: draggable ? "none" : "manipulation",
                       }}
                     >
                       {isLast && (
@@ -639,6 +733,9 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
                   const column = files.indexOf(piece.square[0]);
                   const row = ranks.indexOf(piece.square[1]);
                   const moving = lastMove?.to === piece.square;
+                  // A lifted piece follows the pointer, centred under it, with
+                  // no transition; on release it glides to wherever it lands.
+                  const dragged = drag?.lifted && drag.from === piece.square;
                   return (
                     <div
                       key={piece.id}
@@ -646,10 +743,13 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
                       style={{
                         width: "12.5%",
                         height: "12.5%",
-                        transform: `translate(${column * 100}%, ${row * 100}%)`,
-                        transition:
-                          "transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1)",
-                        zIndex: moving ? 2 : 1,
+                        transform: dragged
+                          ? `translate(${(drag.col - 0.5) * 100}%, ${(drag.row - 0.5) * 100}%) scale(1.1)`
+                          : `translate(${column * 100}%, ${row * 100}%)`,
+                        transition: dragged
+                          ? "none"
+                          : "transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1)",
+                        zIndex: dragged ? 3 : moving ? 2 : 1,
                       }}
                     >
                       <PieceIcon
@@ -702,7 +802,7 @@ export default function AthenaChessDemo({ basePath }: { basePath: string }) {
                         : "loading Athena…"}
                     </span>
                     <span className="text-[11px] text-neutral-400">
-                      27 MB checkpoint, then it runs entirely in your browser
+                      14 MB checkpoint, then it runs entirely in your browser
                     </span>
                   </>
                 )}

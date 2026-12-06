@@ -96,7 +96,9 @@ fixtures.cases.forEach((c, i) => {
   }
   assert.strictEqual(best, c.bin, `argmax bin mismatch for ${c.fen} ${c.uci}`);
 });
-assert.ok(maxErr < 2e-3, `logits drifted from PyTorch by ${maxErr}`);
+// The shipped graph stores its weights as fp16 (cast back to fp32 in-graph),
+// which costs ~3e-3 of logit drift; fp32 weights would match to ~1e-5.
+assert.ok(maxErr < 5e-3, `logits drifted from PyTorch by ${maxErr}`);
 console.log(
   `✓ onnx logits match PyTorch (max abs err ${maxErr.toExponential(2)}), argmax bins match`,
 );
